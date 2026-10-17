@@ -1,5 +1,5 @@
 """
-Add-on for city96/ComfyUI-GGUF: lets a Qwen3-VL GGUF (the Qwen-Image-2.1, Ideogram 4 or Boogu text encoder)
+Add-on for city96/ComfyUI-GGUF: lets a Qwen3-VL GGUF (the Qwen-Image-2.1, Ideogram 4, Boogu or FLUX.3 Klein text encoder)
 load through the stock `CLIPLoaderGGUF` node.
 
 Upstream ComfyUI-GGUF only loads the mmproj vision tower for `qwen2vl`. For `qwen3vl` the
@@ -21,7 +21,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {}
 
 TAG = "[GGUF-Qwen3VL-TE]"
 _DETECT_KEY = "model.visual.deepstack_merger_list.0.norm.weight"
-_TYPES = ("QWEN_IMAGE", "IDEOGRAM4", "BOOGU")   # CLIPType names
+_TYPES = ("QWEN_IMAGE", "IDEOGRAM4", "BOOGU", "FLUX3")   # CLIPType names
 
 
 def _arch(path):
@@ -82,9 +82,10 @@ def _add_vision(path, sd, loader_mod):
 
 
 def _make_load_patcher(orig, loader_mod):
-    # Act only for the types whose ComfyUI text encoder is the full Qwen3-VL-8B: other models built on
+    # Act only for the types whose ComfyUI text encoder is a full Qwen3-VL (8B, or 4B for FLUX.3): other models built on
     # Qwen3-VL GGUFs (e.g. MiniMax-H3 text encoders) must load exactly as before. Without the vision tower
-    # ComfyUI sees plain Qwen3-8B: Qwen-Image-2.1 fails, Boogu silently falls back to the klein 9B encoder.
+    # ComfyUI sees plain Qwen3: Qwen-Image-2.1 fails, Boogu silently falls back to the klein 9B encoder, FLUX.3
+    # silently gets the Z-Image (Qwen3-4B) encoder.
     def load_patcher(self, clip_paths, clip_type, clip_data, *args, **kwargs):
         if getattr(clip_type, "name", None) in _TYPES:
             for path, sd in zip(clip_paths, clip_data):
@@ -167,7 +168,7 @@ def _patch():
     orig = cls.load_patcher
     if not getattr(orig, "_qwen3vl_te_patched", False):
         cls.load_patcher = _make_load_patcher(orig, loader_mod)
-    logging.info(f"{TAG} ComfyUI-GGUF patched (qwen_image / ideogram4 / boogu text encoders + Qwen-Image-2.1 DiT detection).")
+    logging.info(f"{TAG} ComfyUI-GGUF patched (qwen_image / ideogram4 / boogu / flux3 text encoders + Qwen-Image-2.1 DiT detection).")
     return True
 
 

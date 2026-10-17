@@ -1,14 +1,15 @@
 # ComfyUI-GGUF-Qwen3VL-TE
 
 Makes **Qwen-Image-2.1 run fully on GGUF** with [city96/ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF),
-and lets the **Ideogram 4** and **Boogu** Qwen3-VL-8B text encoders load from GGUF correctly, until upstream
-supports it. One add-on, two fixes:
+and lets the **Ideogram 4** and **Boogu** Qwen3-VL-8B and the **FLUX.3 Klein** Qwen3-VL-4B text encoders load from
+GGUF correctly, until upstream supports it. One add-on, two fixes:
 
 | Fixes | What happens without this add-on |
 |---|---|
 | **Text encoder** — Qwen3-VL GGUF via `CLIPLoaderGGUF`, type `qwen_image` | `RuntimeError: Given normalized_shape=[4096] ... got input of size [1, 512, 12288]` |
 | **Text encoder** — same, type `ideogram4` | **no error, wrong conditioning**: loaded as the text-only Qwen3-8B encoder (cos 0.84–0.87 vs bf16) |
 | **Text encoder** — same, type `boogu` | **no error at load, wrong encoder**: loaded as the FLUX.2 klein 9B encoder (512×12288 output) |
+| **Text encoder** — Qwen3-VL-4B GGUF, type `flux3` | **no error, wrong encoder**: loaded as the Z-Image (Qwen3-4B) encoder, one 2560-wide layer instead of FLUX.3's 8 stacked layers (20480 wide, padded to a multiple of 80) |
 | **DiT** — Qwen-Image-2.1 GGUFs without architecture metadata (e.g. [unsloth](https://huggingface.co/unsloth/Qwen-Image-2.1-GGUF), [leejet](https://huggingface.co/leejet/Qwen-Image-2.1-GGUF)) via `UnetLoaderGGUF` | `ValueError: This model is not currently supported - (Unknown model architecture!)` |
 
 ## Install
@@ -20,7 +21,7 @@ git clone https://github.com/pottokao-dotcom/ComfyUI-GGUF-Qwen3VL-TE
 
 Restart ComfyUI. You still need **ComfyUI-GGUF** installed — this is an add-on, not a replacement.
 It adds no new nodes; keep using your normal workflow. On startup the console shows
-`[GGUF-Qwen3VL-TE] ComfyUI-GGUF patched (qwen_image / ideogram4 / boogu text encoders + Qwen-Image-2.1 DiT detection).`
+`[GGUF-Qwen3VL-TE] ComfyUI-GGUF patched (qwen_image / ideogram4 / boogu / flux3 text encoders + Qwen-Image-2.1 DiT detection).`
 
 ## Usage
 
@@ -32,8 +33,8 @@ It adds no new nodes; keep using your normal workflow. On startup the console sh
 Don't rename them — the mmproj is found by name. If it is missing, loading stops with a
 `Missing vision tower` error that names the file to download.
 
-The text-encoder fix only acts when the loader's type is **`qwen_image`**, **`ideogram4`** or **`boogu`**
-(the types whose ComfyUI text encoder is the full Qwen3-VL-8B). Other models that use Qwen3-VL GGUFs
+The text-encoder fix only acts when the loader's type is **`qwen_image`**, **`ideogram4`**, **`boogu`** or **`flux3`**
+(the types whose ComfyUI text encoder is a full Qwen3-VL: 8B, or 4B for FLUX.3 Klein). Other models that use Qwen3-VL GGUFs
 (e.g. MiniMax-H3 text encoders) load exactly as they do without this add-on.
 
 **DiT** — put any Qwen-Image-2.1 GGUF in `models/diffusion_models/` (or `models/unet/`) and load it with
@@ -76,6 +77,10 @@ ComfyUI 0.36.0 + ComfyUI-GGUF `6ea2651`, NVIDIA GPU:
   bf16 safetensors through `CLIPLoader`, same prompts: with this add-on the same ComfyUI text encoder is built and
   the conditioning matches (per-token cos 0.9999 for `ideogram4`, 0.9997 for `boogu`); without it, see the table
   at the top. `qwen_image` results are unchanged.
+- **FLUX.3 Klein text encoder** (ComfyUI `4d7b594`, 0.41.0): Qwen3-VL-4B Q8_0 GGUF + its mmproj through
+  `CLIPLoaderGGUF` (type `flux3`) vs the bf16 safetensors through `CLIPLoader`: the same `Flux3TEModel` is built and
+  the conditioning matches (per-token cos 1.0000 on text, 0.9999 on the padding the DiT also reads); without the
+  add-on it is built as the Z-Image encoder.
 - **DiT:** unsloth, leejet and Abiray Q4 GGUFs are all detected as `qwen_image`; the unsloth Q4_K_M
   (no architecture metadata) generates normally in an all-GGUF pipeline.
 
